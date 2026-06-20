@@ -27,13 +27,35 @@ A polished brain training mobile app built with **React Native Expo**, inspired 
 
 ## Getting Started
 
+### 1. Prerequisites
+
+- **Node.js 18+** ([nodejs.org](https://nodejs.org) or `nvm install 20`)
+- **npm** (comes with Node)
+- **Expo Go** on your phone ([iOS](https://apps.apple.com/app/expo-go/id982107779) / [Android](https://play.google.com/store/apps/details?id=host.exp.exponent)) — for mobile testing
+
+Optional:
+- **Android Studio** — for `npm run android`
+- **Xcode** (macOS only) — for `npm run ios`
+
+### 2. One-time setup
+
 ```bash
 cd brain-train
-npm install
-npm start
+npm run setup
 ```
 
-Then press `w` for web, scan the QR code with Expo Go on your phone, or run `npm run android` / `npm run ios`.
+This installs dependencies and verifies TypeScript compiles.
+
+### 3. Run the app
+
+```bash
+npm start          # Dev server + QR code for Expo Go
+npm run web        # Open in browser (easiest for quick testing)
+npm run android    # Android emulator
+npm run ios        # iOS simulator (macOS only)
+```
+
+When `npm start` is running, scan the QR code with **Expo Go** on your phone (same Wi‑Fi network).
 
 ## Tech Stack
 
