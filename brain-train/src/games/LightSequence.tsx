@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,9 +9,10 @@ import Animated, {
 import { colors, fonts, spacing } from '../constants/theme';
 import { Difficulty } from '../types';
 import { GameHUD } from '../components/GameHUD';
+import { GameLayout } from '../components/GameLayout';
 import { CompletionScreen } from '../components/CompletionScreen';
-import { DifficultyPicker } from '../components/DifficultyPicker';
 import { useGame } from '../store/GameContext';
+import { useGameLayout } from '../hooks/useGameLayout';
 import { playSound, playSuccessHaptic, playErrorHaptic } from '../utils/sounds';
 import { calculateXp, getComboMultiplier } from '../utils/scoring';
 
@@ -38,18 +39,20 @@ function ColorBlock({
   block,
   isActive,
   disabled,
+  size,
   onPress,
 }: {
   block: (typeof BLOCKS)[0];
   isActive: boolean;
   disabled: boolean;
+  size: number;
   onPress: () => void;
 }) {
   const scale = useSharedValue(1);
 
   useEffect(() => {
     if (isActive) {
-      scale.value = withSequence(withTiming(1.15, { duration: 150 }), withTiming(1, { duration: 150 }));
+      scale.value = withSequence(withTiming(1.12, { duration: 150 }), withTiming(1, { duration: 150 }));
     }
   }, [isActive]);
 
@@ -58,11 +61,15 @@ function ColorBlock({
   }));
 
   return (
-    <Pressable onPress={onPress} disabled={disabled}>
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={8}>
       <Animated.View
         style={[
           styles.block,
-          { backgroundColor: block.color },
+          {
+            width: size,
+            height: size,
+            backgroundColor: block.color,
+          },
           isActive && styles.blockActive,
           animStyle,
         ]}
@@ -72,7 +79,8 @@ function ColorBlock({
 }
 
 export function LightSequenceGame({ difficulty, onExit }: Props) {
-  const { submitGameResult, openChest, state } = useGame();
+  const { submitGameResult, openChest } = useGame();
+  const { blockSize, gridGap, instructionSize, isCompact } = useGameLayout();
   const settings = DIFF_SETTINGS[difficulty];
 
   const [phase, setPhase] = useState<'ready' | 'showing' | 'input' | 'complete'>('ready');
@@ -94,12 +102,9 @@ export function LightSequenceGame({ difficulty, onExit }: Props) {
     timeoutRefs.current = [];
   };
 
-  const generateSequence = useCallback(
-    (length: number) => {
-      return Array.from({ length }, () => Math.floor(Math.random() * 4));
-    },
-    []
-  );
+  const generateSequence = useCallback((length: number) => {
+    return Array.from({ length }, () => Math.floor(Math.random() * 4));
+  }, []);
 
   const flashSequence = useCallback(
     (seq: number[]) => {
@@ -188,19 +193,17 @@ export function LightSequenceGame({ difficulty, onExit }: Props) {
   const accuracy = totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) : 100;
   const xpEarned = calculateXp(score, accuracy, maxCombo, difficulty);
 
-  const handleComplete = () => {
-    submitGameResult({
-      gameId: 'light-sequence',
-      score,
-      accuracy,
-      combo: maxCombo,
-      timeSpent: round * 10,
-      difficulty,
-    });
-  };
-
   useEffect(() => {
-    if (phase === 'complete') handleComplete();
+    if (phase === 'complete') {
+      submitGameResult({
+        gameId: 'light-sequence',
+        score,
+        accuracy,
+        combo: maxCombo,
+        timeSpent: round * 10,
+        difficulty,
+      });
+    }
   }, [phase]);
 
   const handleOpenChest = () => {
@@ -237,56 +240,46 @@ export function LightSequenceGame({ difficulty, onExit }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    <GameLayout centerContent>
       <GameHUD score={score} combo={combo} level={round} />
-      <Text style={styles.instruction}>
+      <Text style={[styles.instruction, { fontSize: instructionSize }]}>
         {phase === 'showing' ? '👀 Watch the pattern...' : phase === 'input' ? '👆 Repeat the pattern!' : 'Get ready...'}
       </Text>
-      <View style={styles.grid}>
-        <View style={styles.row}>
-          <ColorBlock block={BLOCKS[0]} isActive={activeBlock === 0} disabled={phase !== 'input'} onPress={() => handleBlockPress(0)} />
-          <ColorBlock block={BLOCKS[1]} isActive={activeBlock === 1} disabled={phase !== 'input'} onPress={() => handleBlockPress(1)} />
+      <View style={[styles.grid, { gap: gridGap }]}>
+        <View style={[styles.row, { gap: gridGap }]}>
+          <ColorBlock block={BLOCKS[0]} size={blockSize} isActive={activeBlock === 0} disabled={phase !== 'input'} onPress={() => handleBlockPress(0)} />
+          <ColorBlock block={BLOCKS[1]} size={blockSize} isActive={activeBlock === 1} disabled={phase !== 'input'} onPress={() => handleBlockPress(1)} />
         </View>
-        <View style={styles.row}>
-          <ColorBlock block={BLOCKS[2]} isActive={activeBlock === 2} disabled={phase !== 'input'} onPress={() => handleBlockPress(2)} />
-          <ColorBlock block={BLOCKS[3]} isActive={activeBlock === 3} disabled={phase !== 'input'} onPress={() => handleBlockPress(3)} />
+        <View style={[styles.row, { gap: gridGap }]}>
+          <ColorBlock block={BLOCKS[2]} size={blockSize} isActive={activeBlock === 2} disabled={phase !== 'input'} onPress={() => handleBlockPress(2)} />
+          <ColorBlock block={BLOCKS[3]} size={blockSize} isActive={activeBlock === 3} disabled={phase !== 'input'} onPress={() => handleBlockPress(3)} />
         </View>
       </View>
-      <View style={styles.progress}>
+      <View style={[styles.progress, isCompact && styles.progressCompact]}>
         {sequence.map((_, i) => (
           <View key={i} style={[styles.dot, i < userInput.length && styles.dotFilled]} />
         ))}
       </View>
-    </View>
+    </GameLayout>
   );
 }
 
-const blockSize = (Dimensions.get('window').width - 80) / 2;
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: spacing.md,
-    backgroundColor: colors.background,
-  },
   instruction: {
     color: colors.text,
-    fontSize: fonts.sizes.lg,
     textAlign: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
     fontWeight: '600',
+    paddingHorizontal: spacing.sm,
   },
   grid: {
     alignItems: 'center',
-    gap: 12,
+    alignSelf: 'center',
   },
   row: {
     flexDirection: 'row',
-    gap: 12,
   },
   block: {
-    width: blockSize,
-    height: blockSize,
     borderRadius: 16,
     opacity: 0.7,
   },
@@ -301,8 +294,13 @@ const styles = StyleSheet.create({
   progress: {
     flexDirection: 'row',
     justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 8,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.md,
+  },
+  progressCompact: {
+    marginTop: spacing.md,
   },
   dot: {
     width: 10,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,8 +9,10 @@ import Animated, {
 import { colors, fonts, spacing } from '../constants/theme';
 import { Difficulty } from '../types';
 import { GameHUD } from '../components/GameHUD';
+import { GameLayout } from '../components/GameLayout';
 import { CompletionScreen } from '../components/CompletionScreen';
 import { useGame } from '../store/GameContext';
+import { useGameLayout } from '../hooks/useGameLayout';
 import { playSound, playSuccessHaptic, playErrorHaptic } from '../utils/sounds';
 import { calculateXp, getComboMultiplier } from '../utils/scoring';
 
@@ -34,6 +36,7 @@ interface Props {
 
 export function SpeedTapGame({ difficulty, onExit }: Props) {
   const { submitGameResult, openChest } = useGame();
+  const { tapSize, instructionSize, isCompact } = useGameLayout();
   const settings = DIFF_SETTINGS[difficulty];
 
   const [phase, setPhase] = useState<Phase>('waiting');
@@ -61,7 +64,7 @@ export function SpeedTapGame({ difficulty, onExit }: Props) {
     timeoutRef.current = setTimeout(() => {
       if (isFalse) {
         setPhase('false');
-        setMessage('DON\'T TAP!');
+        setMessage("DON'T TAP!");
         signalTime.current = Date.now();
         const falseDuration = 800 + Math.random() * 1200;
         timeoutRef.current = setTimeout(() => {
@@ -175,6 +178,8 @@ export function SpeedTapGame({ difficulty, onExit }: Props) {
   const bgColor =
     phase === 'signal' ? SIGNAL_COLOR : phase === 'false' ? FALSE_COLOR : WAIT_COLOR;
 
+  const messageFontSize = isCompact ? fonts.sizes.xl : fonts.sizes.xxl;
+
   if (phase === 'complete') {
     return (
       <CompletionScreen
@@ -203,64 +208,67 @@ export function SpeedTapGame({ difficulty, onExit }: Props) {
     );
   }
 
-  const tapSize = Dimensions.get('window').width - 80;
-
   return (
-    <View style={styles.container}>
+    <GameLayout>
       <GameHUD score={score} combo={combo} level={round} />
-      <Text style={styles.roundText}>Round {round}/{settings.rounds}</Text>
+      <Text style={[styles.roundText, { fontSize: instructionSize }]}>
+        Round {round}/{settings.rounds}
+      </Text>
       {avgReaction > 0 && <Text style={styles.avgText}>Avg: {avgReaction}ms</Text>}
 
       <Pressable onPress={handleTap} style={styles.tapArea}>
-        <Animated.View style={[styles.tapCircle, { width: tapSize, height: tapSize, backgroundColor: bgColor }, animStyle]}>
-          <Text style={styles.tapMessage}>{message}</Text>
+        <Animated.View
+          style={[
+            styles.tapCircle,
+            { width: tapSize, height: tapSize, backgroundColor: bgColor },
+            animStyle,
+          ]}
+        >
+          <Text style={[styles.tapMessage, { fontSize: messageFontSize }]}>{message}</Text>
         </Animated.View>
       </Pressable>
 
-      <Text style={styles.hint}>
-        {phase === 'false' ? '⚠️ Red means DON\'T tap!' : 'Tap only when the circle turns green'}
+      <Text style={[styles.hint, { fontSize: isCompact ? 11 : fonts.sizes.sm }]}>
+        {phase === 'false' ? "⚠️ Red means DON'T tap!" : 'Tap only when the circle turns green'}
       </Text>
-    </View>
+    </GameLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: spacing.md,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-  },
   roundText: {
     color: colors.textSecondary,
-    fontSize: fonts.sizes.md,
+    textAlign: 'center',
     marginBottom: 4,
   },
   avgText: {
     color: colors.secondary,
     fontSize: fonts.sizes.sm,
-    marginBottom: spacing.lg,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
   tapArea: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    width: '100%',
   },
   tapCircle: {
     borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
+    maxWidth: '100%',
   },
   tapMessage: {
     color: colors.text,
-    fontSize: fonts.sizes.xxl,
     fontWeight: '800',
     textAlign: 'center',
+    paddingHorizontal: spacing.md,
   },
   hint: {
     color: colors.textMuted,
-    fontSize: fonts.sizes.sm,
     textAlign: 'center',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
   },
 });

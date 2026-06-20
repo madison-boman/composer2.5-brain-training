@@ -1,16 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors, fonts, spacing } from '../constants/theme';
 import { Difficulty } from '../types';
 import { GameHUD } from '../components/GameHUD';
+import { GameLayout } from '../components/GameLayout';
 import { CompletionScreen } from '../components/CompletionScreen';
 import { useGame } from '../store/GameContext';
+import { useGameLayout } from '../hooks/useGameLayout';
 import { playSound, playSuccessHaptic, playErrorHaptic } from '../utils/sounds';
 import { calculateXp, getComboMultiplier } from '../utils/scoring';
 
@@ -30,6 +27,7 @@ interface Props {
 
 export function PeekABooGame({ difficulty, onExit }: Props) {
   const { submitGameResult, openChest } = useGame();
+  const { cellSize, gridGap, iconSize, instructionSize } = useGameLayout();
   const settings = DIFF_SETTINGS[difficulty];
   const gridSize = 9;
 
@@ -156,16 +154,16 @@ export function PeekABooGame({ difficulty, onExit }: Props) {
     );
   }
 
-  const cellSize = (Dimensions.get('window').width - 80) / 3;
+  const gridWidth = cellSize * 3 + gridGap * 2;
 
   return (
-    <View style={styles.container}>
+    <GameLayout centerContent>
       <GameHUD score={score} combo={combo} level={round} />
-      <Text style={styles.instruction}>
+      <Text style={[styles.instruction, { fontSize: instructionSize }]}>
         {phase === 'flash' ? '👀 Memorize the icons!' : `Find ${targetCells.length - found.size} hidden icons`}
       </Text>
 
-      <View style={styles.grid}>
+      <View style={[styles.grid, { width: gridWidth, gap: gridGap }]}>
         {Array.from({ length: gridSize }, (_, i) => {
           const isFlashing = revealed.has(i);
           const isFound = found.has(i);
@@ -173,7 +171,7 @@ export function PeekABooGame({ difficulty, onExit }: Props) {
           const isShaking = shaking === i;
 
           return (
-            <Pressable key={i} onPress={() => handleCellPress(i)}>
+            <Pressable key={i} onPress={() => handleCellPress(i)} hitSlop={4}>
               <Animated.View
                 style={[
                   styles.cell,
@@ -184,35 +182,29 @@ export function PeekABooGame({ difficulty, onExit }: Props) {
                 ]}
               >
                 {(isFlashing || isFound) && target && (
-                  <Text style={styles.icon}>{target.icon}</Text>
+                  <Text style={[styles.icon, { fontSize: iconSize }]}>{target.icon}</Text>
                 )}
               </Animated.View>
             </Pressable>
           );
         })}
       </View>
-    </View>
+    </GameLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: spacing.md,
-    backgroundColor: colors.background,
-  },
   instruction: {
     color: colors.text,
-    fontSize: fonts.sizes.lg,
     textAlign: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
     fontWeight: '600',
+    paddingHorizontal: spacing.sm,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
+    alignSelf: 'center',
   },
   cell: {
     backgroundColor: colors.surface,
@@ -234,7 +226,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.error + '44',
     borderColor: colors.error,
   },
-  icon: {
-    fontSize: 32,
-  },
+  icon: {},
 });

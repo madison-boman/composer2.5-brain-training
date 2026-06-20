@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, borderRadius, fonts, spacing } from '../constants/theme';
 import { Confetti } from './Confetti';
 import { AnimatedChest } from './AnimatedChest';
+import { useGameLayout } from '../hooks/useGameLayout';
 
 interface CompletionScreenProps {
   score: number;
@@ -30,61 +31,85 @@ export function CompletionScreen({
   chestOpened,
   chestReward,
 }: CompletionScreenProps) {
+  const { isCompact } = useGameLayout();
+
   return (
-    <View style={styles.container}>
+    <View style={styles.wrapper}>
       <Confetti active />
-      <Text style={styles.title}>🎉 Level Complete!</Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.container, isCompact && styles.containerCompact]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <Text style={[styles.title, isCompact && styles.titleCompact]}>🎉 Level Complete!</Text>
 
-      <View style={styles.statsGrid}>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{score}</Text>
-          <Text style={styles.statLabel}>Score</Text>
+        <View style={styles.statsGrid}>
+          <View style={[styles.statBox, isCompact && styles.statBoxCompact]}>
+            <Text style={[styles.statValue, isCompact && styles.statValueCompact]}>{score}</Text>
+            <Text style={styles.statLabel}>Score</Text>
+          </View>
+          <View style={[styles.statBox, isCompact && styles.statBoxCompact]}>
+            <Text style={[styles.statValue, isCompact && styles.statValueCompact]}>+{xpEarned}</Text>
+            <Text style={styles.statLabel}>XP</Text>
+          </View>
+          <View style={[styles.statBox, isCompact && styles.statBoxCompact]}>
+            <Text style={[styles.statValue, isCompact && styles.statValueCompact]}>{accuracy}%</Text>
+            <Text style={styles.statLabel}>Accuracy</Text>
+          </View>
+          <View style={[styles.statBox, isCompact && styles.statBoxCompact]}>
+            <Text style={[styles.statValue, isCompact && styles.statValueCompact]}>{maxCombo}x</Text>
+            <Text style={styles.statLabel}>Max Combo</Text>
+          </View>
         </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>+{xpEarned}</Text>
-          <Text style={styles.statLabel}>XP</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{accuracy}%</Text>
-          <Text style={styles.statLabel}>Accuracy</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{maxCombo}x</Text>
-          <Text style={styles.statLabel}>Max Combo</Text>
-        </View>
-      </View>
 
-      {showChest && onOpenChest && (
-        <AnimatedChest onOpen={onOpenChest} opened={!!chestOpened} reward={chestReward} />
-      )}
+        {showChest && onOpenChest && (
+          <AnimatedChest onOpen={onOpenChest} opened={!!chestOpened} reward={chestReward} />
+        )}
 
-      <View style={styles.buttons}>
-        <Pressable onPress={onPlayAgain}>
-          <LinearGradient colors={[colors.primary, colors.primaryDark]} style={styles.btn}>
-            <Text style={styles.btnText}>Play Again</Text>
-          </LinearGradient>
-        </Pressable>
-        <Pressable onPress={onExit} style={styles.btnOutline}>
-          <Text style={styles.btnOutlineText}>Back to Games</Text>
-        </Pressable>
-      </View>
+        <View style={styles.buttons}>
+          <Pressable onPress={onPlayAgain}>
+            <LinearGradient colors={[colors.primary, colors.primaryDark]} style={styles.btn}>
+              <Text style={styles.btnText}>Play Again</Text>
+            </LinearGradient>
+          </Pressable>
+          <Pressable onPress={onExit} style={styles.btnOutline}>
+            <Text style={styles.btnOutlineText}>Back to Games</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
     flex: 1,
+    backgroundColor: colors.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.lg,
-    backgroundColor: colors.background,
+    paddingBottom: spacing.xxl,
+  },
+  containerCompact: {
+    padding: spacing.md,
   },
   title: {
     fontSize: fonts.sizes.xxl,
     fontWeight: '800',
     color: colors.text,
     marginBottom: spacing.xl,
+    textAlign: 'center',
+  },
+  titleCompact: {
+    fontSize: fonts.sizes.xl,
+    marginBottom: spacing.lg,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -92,18 +117,28 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     justifyContent: 'center',
     marginBottom: spacing.xl,
+    width: '100%',
   },
   statBox: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     padding: spacing.md,
     alignItems: 'center',
+    width: '44%',
+    minWidth: 120,
+  },
+  statBoxCompact: {
+    width: '42%',
     minWidth: 100,
+    padding: spacing.sm,
   },
   statValue: {
     fontSize: fonts.sizes.xl,
     fontWeight: '700',
     color: colors.text,
+  },
+  statValueCompact: {
+    fontSize: fonts.sizes.lg,
   },
   statLabel: {
     fontSize: fonts.sizes.xs,

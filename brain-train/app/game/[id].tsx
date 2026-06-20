@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getGameById } from '../../src/constants/games';
@@ -30,6 +30,8 @@ export default function GameScreen() {
 
   const [started, setStarted] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const { width } = useWindowDimensions();
+  const isCompact = width < 380;
 
   if (!game) {
     return (
@@ -56,9 +58,13 @@ export default function GameScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Stack.Screen options={{ title: game.name }} />
-      <View style={styles.preGame}>
-        <Text style={styles.gameIcon}>{game.icon}</Text>
-        <Text style={styles.gameName}>{game.name}</Text>
+      <ScrollView
+        contentContainerStyle={[styles.preGame, isCompact && styles.preGameCompact]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <Text style={[styles.gameIcon, isCompact && styles.gameIconCompact]}>{game.icon}</Text>
+        <Text style={[styles.gameName, isCompact && styles.gameNameCompact]}>{game.name}</Text>
         <Text style={styles.gameDesc}>{game.description}</Text>
 
         {locked ? (
@@ -84,7 +90,7 @@ export default function GameScreen() {
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
           <Text style={styles.backText}>← Back</Text>
         </Pressable>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -92,20 +98,28 @@ export default function GameScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   preGame: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
+    paddingBottom: spacing.xxl,
+  },
+  preGameCompact: {
+    padding: spacing.md,
   },
   gameIcon: { fontSize: 72, marginBottom: spacing.md },
-  gameName: { color: colors.text, fontSize: fonts.sizes.xxl, fontWeight: '800', marginBottom: spacing.sm },
-  gameDesc: { color: colors.textSecondary, fontSize: fonts.sizes.md, textAlign: 'center', marginBottom: spacing.xl },
+  gameIconCompact: { fontSize: 56 },
+  gameName: { color: colors.text, fontSize: fonts.sizes.xxl, fontWeight: '800', marginBottom: spacing.sm, textAlign: 'center' },
+  gameNameCompact: { fontSize: fonts.sizes.xl },
+  gameDesc: { color: colors.textSecondary, fontSize: fonts.sizes.md, textAlign: 'center', marginBottom: spacing.xl, paddingHorizontal: spacing.sm },
   diffLabel: { color: colors.text, fontSize: fonts.sizes.md, fontWeight: '600', marginBottom: spacing.sm },
   startBtn: {
     paddingHorizontal: 48,
     paddingVertical: 16,
     borderRadius: 16,
     marginTop: spacing.lg,
+    minWidth: 200,
+    alignItems: 'center',
   },
   startText: { color: colors.text, fontSize: fonts.sizes.lg, fontWeight: '800' },
   backBtn: { marginTop: spacing.xl },

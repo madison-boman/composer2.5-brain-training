@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -10,8 +10,10 @@ import Animated, {
 import { colors, fonts, spacing } from '../constants/theme';
 import { Difficulty } from '../types';
 import { GameHUD } from '../components/GameHUD';
+import { GameLayout } from '../components/GameLayout';
 import { CompletionScreen } from '../components/CompletionScreen';
 import { useGame } from '../store/GameContext';
+import { useGameLayout } from '../hooks/useGameLayout';
 import { playSound, playSuccessHaptic } from '../utils/sounds';
 import { calculateXp } from '../utils/scoring';
 
@@ -35,10 +37,12 @@ interface Props {
 
 function DraggableNumber({
   item,
+  chipSize,
   onDrop,
   slotLayouts,
 }: {
   item: NumberItem;
+  chipSize: number;
   onDrop: (id: string, slotIndex: number) => void;
   slotLayouts: Record<number, { x: number; y: number; width: number; height: number }>;
 }) {
@@ -83,10 +87,12 @@ function DraggableNumber({
     transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
   }));
 
+  const fontSize = chipSize < 46 ? fonts.sizes.md : fonts.sizes.lg;
+
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.numberChip, animStyle]}>
-        <Text style={styles.numberText}>{item.value}</Text>
+      <Animated.View style={[styles.numberChip, { width: chipSize, height: chipSize }, animStyle]}>
+        <Text style={[styles.numberText, { fontSize }]}>{item.value}</Text>
       </Animated.View>
     </GestureDetector>
   );
@@ -94,6 +100,7 @@ function DraggableNumber({
 
 export function NumberSortGame({ difficulty, onExit }: Props) {
   const { submitGameResult, openChest } = useGame();
+  const { chipSize, gridGap, instructionSize, contentWidth } = useGameLayout();
   const settings = DIFF_SETTINGS[difficulty];
 
   const [numbers, setNumbers] = useState<NumberItem[]>([]);
@@ -105,6 +112,8 @@ export function NumberSortGame({ difficulty, onExit }: Props) {
   const [chestOpened, setChestOpened] = useState(false);
   const [chestReward, setChestReward] = useState('');
   const slotLayouts = React.useRef<Record<number, { x: number; y: number; width: number; height: number }>>({});
+
+  const slotsPerRow = settings.count <= 5 ? settings.count : 5;
 
   const initGame = useCallback(() => {
     const values = Array.from({ length: settings.count }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
@@ -198,6 +207,7 @@ export function NumberSortGame({ difficulty, onExit }: Props) {
   };
 
   const unplacedNumbers = numbers.filter((n) => !Object.values(slots).includes(n.value));
+  const slotFontSize = chipSize < 46 ? fonts.sizes.md : fonts.sizes.xl;
 
   if (phase === 'complete') {
     return (
@@ -222,70 +232,83 @@ export function NumberSortGame({ difficulty, onExit }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    <GameLayout scrollable>
       <GameHUD score={score} combo={0} timer={timer} />
-      <Text style={styles.instruction}>Drag numbers into ascending order (1 → {settings.count})</Text>
+      <Text style={[styles.instruction, { fontSize: instructionSize }]}>
+        Drag numbers into ascending order (1 → {settings.count})
+      </Text>
 
-      <View style={styles.slotsRow}>
-        {Array.from({ length: settings.count }, (_, i) => (
-          <View
-            key={i}
-            style={styles.slot}
-            onLayout={(e) => {
-              e.target.measureInWindow((x, y, w, h) => {
-                slotLayouts.current[i] = { x, y, width: w, height: h };
-              });
-            }}
-          >
-            <Text style={styles.slotLabel}>{i + 1}</Text>
-            {slots[i] !== undefined && (
-              <Text style={styles.slotNumber}>{slots[i]}</Text>
-            )}
-          </View>
-        ))}
+      <View style={[styles.slotsSection, { width: contentWidth }]}>
+        <Text style={styles.sectionLabel}>Slots</Text>
+        <View style={[styles.slotsRow, { gap: gridGap }]}>
+          {Array.from({ length: settings.count }, (_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.slot,
+                {
+                  width: chipSize,
+                  height: chipSize + 8,
+                  marginBottom: i < settings.count - slotsPerRow ? gridGap : 0,
+                },
+              ]}
+              onLayout={(e) => {
+                e.target.measureInWindow((x, y, w, h) => {
+                  slotLayouts.current[i] = { x, y, width: w, height: h };
+                });
+              }}
+            >
+              <Text style={styles.slotLabel}>{i + 1}</Text>
+              {slots[i] !== undefined && (
+                <Text style={[styles.slotNumber, { fontSize: slotFontSize }]}>{slots[i]}</Text>
+              )}
+            </View>
+          ))}
+        </View>
       </View>
 
-      <View style={styles.pool}>
-        <Text style={styles.poolTitle}>Numbers</Text>
-        <View style={styles.poolRow}>
+      <View style={[styles.pool, { width: contentWidth }]}>
+        <Text style={styles.sectionLabel}>Numbers — drag to slots</Text>
+        <View style={[styles.poolRow, { gap: gridGap }]}>
           {unplacedNumbers.map((item) => (
             <DraggableNumber
               key={item.id}
               item={item}
+              chipSize={chipSize}
               onDrop={handleDrop}
               slotLayouts={slotLayouts.current}
             />
           ))}
         </View>
       </View>
-    </View>
+    </GameLayout>
   );
 }
 
-const chipSize = Math.min(56, (Dimensions.get('window').width - 60) / 5);
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: spacing.md,
-    backgroundColor: colors.background,
-  },
   instruction: {
     color: colors.text,
-    fontSize: fonts.sizes.md,
     textAlign: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
+  slotsSection: {
+    alignSelf: 'center',
+    marginBottom: spacing.md,
+  },
+  sectionLabel: {
+    color: colors.textSecondary,
+    fontSize: fonts.sizes.sm,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
   slotsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
-    marginBottom: spacing.xl,
   },
   slot: {
-    width: chipSize,
-    height: chipSize + 10,
     backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 2,
@@ -301,32 +324,22 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   slotNumber: {
-    fontSize: fonts.sizes.xl,
     fontWeight: '700',
     color: colors.secondary,
   },
   pool: {
-    flex: 1,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: spacing.md,
-  },
-  poolTitle: {
-    color: colors.textSecondary,
-    fontSize: fonts.sizes.sm,
-    fontWeight: '700',
-    marginBottom: spacing.md,
-    textAlign: 'center',
+    marginBottom: spacing.lg,
   },
   poolRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 10,
   },
   numberChip: {
-    width: chipSize,
-    height: chipSize,
     backgroundColor: colors.primary,
     borderRadius: 12,
     justifyContent: 'center',
@@ -334,7 +347,6 @@ const styles = StyleSheet.create({
   },
   numberText: {
     color: colors.text,
-    fontSize: fonts.sizes.xl,
     fontWeight: '800',
   },
 });

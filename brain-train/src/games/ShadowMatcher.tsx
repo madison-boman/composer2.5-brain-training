@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -10,8 +10,10 @@ import Animated, {
 import { colors, fonts, spacing } from '../constants/theme';
 import { Difficulty } from '../types';
 import { GameHUD } from '../components/GameHUD';
+import { GameLayout } from '../components/GameLayout';
 import { CompletionScreen } from '../components/CompletionScreen';
 import { useGame } from '../store/GameContext';
+import { useGameLayout } from '../hooks/useGameLayout';
 import { playSound, playSuccessHaptic, playErrorHaptic } from '../utils/sounds';
 import { calculateXp, getComboMultiplier } from '../utils/scoring';
 
@@ -38,10 +40,14 @@ interface Props {
 
 function DraggableShape({
   item,
+  slotHeight,
+  shapeFontSize,
   onDrop,
   dropZones,
 }: {
   item: ShapeItem;
+  slotHeight: number;
+  shapeFontSize: number;
   onDrop: (id: string, zoneIndex: number) => void;
   dropZones: { x: number; y: number; width: number; height: number; index: number }[];
 }) {
@@ -93,8 +99,8 @@ function DraggableShape({
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[styles.draggableShape, animStyle]}>
-        <Text style={[styles.shapeText, { color: SHAPE_COLORS[item.shapeIndex] }]}>
+      <Animated.View style={[styles.draggableShape, { height: slotHeight }, animStyle]}>
+        <Text style={[styles.shapeText, { fontSize: shapeFontSize, color: SHAPE_COLORS[item.shapeIndex] }]}>
           {SHAPES[item.shapeIndex]}
         </Text>
       </Animated.View>
@@ -104,8 +110,9 @@ function DraggableShape({
 
 export function ShadowMatcherGame({ difficulty, onExit }: Props) {
   const { submitGameResult, openChest } = useGame();
+  const { shapeSlotHeight, instructionSize, isCompact, contentWidth } = useGameLayout();
   const settings = DIFF_SETTINGS[difficulty];
-  const { width } = Dimensions.get('window');
+  const shapeFontSize = isCompact ? 22 : 28;
 
   const [level, setLevel] = useState(1);
   const [shapes, setShapes] = useState<ShapeItem[]>([]);
@@ -250,76 +257,73 @@ export function ShadowMatcherGame({ difficulty, onExit }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    <GameLayout scrollable>
       <GameHUD score={score} combo={combo} timer={timer} level={level} />
-      <Text style={styles.instruction}>Drag shapes to matching shadows</Text>
+      <Text style={[styles.instruction, { fontSize: instructionSize }]}>
+        Drag shapes onto matching shadows below
+      </Text>
 
-      <View style={styles.board}>
-        <View style={styles.leftPanel}>
-          <Text style={styles.panelTitle}>Shadows</Text>
-          {shadowOrder.map((si, i) => (
-            <View
-              key={`shadow-${i}`}
-              style={styles.shadowSlot}
-              onLayout={(e) => {
-                e.target.measureInWindow((x, y, w, h) => onZoneLayout(i, x, y, w, h));
-              }}
-            >
-              {matchedSlots[i] !== undefined ? (
-                <Text style={[styles.shapeText, { color: SHAPE_COLORS[matchedSlots[i]] }]}>
-                  {SHAPES[matchedSlots[i]]}
-                </Text>
-              ) : (
-                <Text style={styles.shadowShape}>{SHAPES[si]}</Text>
-              )}
+      <View style={[styles.shadowsPanel, { width: contentWidth }]}>
+        <Text style={styles.panelTitle}>Shadows — drop targets</Text>
+        {shadowOrder.map((si, i) => (
+          <View
+            key={`shadow-${i}`}
+            style={[styles.shadowSlot, { height: shapeSlotHeight }]}
+            onLayout={(e) => {
+              e.target.measureInWindow((x, y, w, h) => onZoneLayout(i, x, y, w, h));
+            }}
+          >
+            {matchedSlots[i] !== undefined ? (
+              <Text style={[styles.shapeText, { fontSize: shapeFontSize, color: SHAPE_COLORS[matchedSlots[i]] }]}>
+                {SHAPES[matchedSlots[i]]}
+              </Text>
+            ) : (
+              <Text style={[styles.shadowShape, { fontSize: shapeFontSize }]}>{SHAPES[si]}</Text>
+            )}
+          </View>
+        ))}
+      </View>
+
+      <View style={[styles.shapesPanel, { width: contentWidth }]}>
+        <Text style={styles.panelTitle}>Shapes — drag to match</Text>
+        <View style={styles.shapesWrap}>
+          {shapes.map((item) => (
+            <View key={item.id} style={[styles.shapeWrapper, { width: (contentWidth - spacing.md * 2) / 2 - 4 }]}>
+              <DraggableShape
+                item={item}
+                slotHeight={shapeSlotHeight}
+                shapeFontSize={shapeFontSize}
+                onDrop={handleDrop}
+                dropZones={dropZoneRefs.current}
+              />
             </View>
           ))}
         </View>
-
-        <View style={styles.rightPanel}>
-          <Text style={styles.panelTitle}>Shapes</Text>
-          {shapes.map((item) => (
-            <DraggableShape
-              key={item.id}
-              item={item}
-              onDrop={handleDrop}
-              dropZones={dropZoneRefs.current}
-            />
-          ))}
-        </View>
       </View>
-    </View>
+    </GameLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: spacing.md,
-    backgroundColor: colors.background,
-  },
   instruction: {
     color: colors.text,
-    fontSize: fonts.sizes.md,
     textAlign: 'center',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
   },
-  board: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  leftPanel: {
-    flex: 1,
+  shadowsPanel: {
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderRadius: 12,
     padding: spacing.sm,
+    marginBottom: spacing.md,
   },
-  rightPanel: {
-    flex: 1,
+  shapesPanel: {
+    alignSelf: 'center',
     backgroundColor: colors.surfaceLight,
     borderRadius: 12,
     padding: spacing.sm,
+    marginBottom: spacing.lg,
   },
   panelTitle: {
     color: colors.textSecondary,
@@ -329,10 +333,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   shadowSlot: {
-    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
     borderRadius: 8,
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -340,18 +343,22 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   shadowShape: {
-    fontSize: 28,
     color: 'rgba(255,255,255,0.15)',
   },
+  shapesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  shapeWrapper: {
+    minHeight: 52,
+  },
   draggableShape: {
-    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
     borderRadius: 8,
     backgroundColor: colors.card,
   },
-  shapeText: {
-    fontSize: 28,
-  },
+  shapeText: {},
 });
